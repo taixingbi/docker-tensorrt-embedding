@@ -17,8 +17,9 @@ services:
     environment:
       MODEL_ID: ${EMBED_MODEL:-BAAI/bge-small-en-v1.5}
       ENGINE_PATH: /models/model.plan
-      MAX_BATCH_SIZE: "32"
-      MAX_LENGTH: "512"
+      MAX_BATCH_SIZE: ${MAX_BATCH_SIZE:-32}
+      MAX_LENGTH: ${MAX_LENGTH:-512}
+      HUGGING_FACE_HUB_TOKEN: ${HUGGING_FACE_HUB_TOKEN:-}
 
     volumes:
       - hf-cache:/root/.cache/huggingface

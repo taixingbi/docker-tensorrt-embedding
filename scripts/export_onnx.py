@@ -13,6 +13,7 @@ Usage:
 import argparse
 from pathlib import Path
 
+import numpy as np
 import torch
 from transformers import AutoModel, AutoTokenizer
 
@@ -38,20 +39,49 @@ class EmbeddingModel(torch.nn.Module):
         return torch.nn.functional.normalize(pooled, p=2, dim=1)
 
 
+def verify(
+    model: torch.nn.Module,
+    onnx_path: Path,
+    input_ids: torch.Tensor,
+    attention_mask: torch.Tensor,
+) -> None:
+    """Compare ONNX Runtime output against the PyTorch wrapper."""
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        print("onnxruntime not installed, skipping verification")
+        return
+
+    session = ort.InferenceSession(
+        str(onnx_path),
+        providers=["CPUExecutionProvider"],
+    )
+    (onnx_out,) = session.run(
+        ["embeddings"],
+        {
+            "input_ids": input_ids.numpy(),
+            "attention_mask": attention_mask.numpy(),
+        },
+    )
+
+    with torch.inference_mode():
+        torch_out = model(input_ids, attention_mask).numpy()
+
+    max_diff = float(np.abs(onnx_out - torch_out).max())
+    print(f"Verification: max abs diff vs PyTorch = {max_diff:.2e}")
+    if max_diff > 1e-4:
+        raise RuntimeError("ONNX output diverges from PyTorch output")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--model-id", default="BAAI/bge-small-en-v1.5")
+    parser.add_argument("--output", default="/models/model.onnx")
+    parser.add_argument("--opset", type=int, default=17)
     parser.add_argument(
-        "--model-id",
-        default="BAAI/bge-small-en-v1.5",
-    )
-    parser.add_argument(
-        "--output",
-        default="/models/model.onnx",
-    )
-    parser.add_argument(
-        "--opset",
-        type=int,
-        default=17,
+        "--skip-verify",
+        action="store_true",
+        help="Skip the ONNX Runtime vs PyTorch comparison",
     )
     args = parser.parse_args()
 
@@ -62,7 +92,7 @@ def main() -> None:
     model = EmbeddingModel(args.model_id).eval()
 
     tokens = tokenizer(
-        ["export sample"],
+        ["export sample", "second sample for dynamic batch"],
         return_tensors="pt",
         padding=True,
     )
@@ -84,7 +114,13 @@ def main() -> None:
         opset_version=args.opset,
     )
 
-    print(f"Exported {args.model_id} to {output_path}")
+    with torch.inference_mode():
+        hidden = model(input_ids, attention_mask).shape[-1]
+
+    print(f"Exported {args.model_id} to {output_path} (dim={hidden})")
+
+    if not args.skip_verify:
+        verify(model, output_path, input_ids, attention_mask)
 
 
 if __name__ == "__main__":

@@ -54,8 +54,12 @@ docker compose run --rm tensorrt-embedding \
 ```
 
 Pipeline: Hugging Face → PyTorch wrapper → ONNX → `trtexec` → `model.plan`.
+`export_onnx.py` also verifies the ONNX output against PyTorch (skip with
+`--skip-verify`).
 
-Engine shape profile (see `scripts/build_engine.sh`):
+Engine shape profile (see `scripts/build_engine.sh`, overridable via
+`MAX_BATCH_SIZE`, `MAX_LENGTH`, `OPT_BATCH_SIZE`, `OPT_LENGTH`,
+`WORKSPACE_MB` env vars):
 
 - min: batch 1 × seq 8
 - opt: batch 8 × seq 128
@@ -84,7 +88,11 @@ curl http://127.0.0.1:8001/v1/embeddings \
   }'
 ```
 
-Health check:
+`encoding_format` is supported like the OpenAI API: `"float"` (default)
+returns plain lists, `"base64"` returns base64-encoded float32 buffers
+(what official OpenAI SDKs request by default).
+
+Health check (also wired up as the Docker `HEALTHCHECK`):
 
 ```bash
 curl http://127.0.0.1:8001/health
