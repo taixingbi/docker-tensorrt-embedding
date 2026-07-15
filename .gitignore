@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Model artifacts (built locally, too large for git)
+models/
+*.onnx
+*.plan

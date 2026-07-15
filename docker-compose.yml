@@ -1,0 +1,36 @@
+services:
+  tensorrt-embedding:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: taixingbi/docker-tensorrt-embedding-v1:latest
+    container_name: tensorrt-embedding
+
+    restart: unless-stopped
+    runtime: nvidia
+    ipc: host
+
+    ports:
+      - "8001:8001"
+
+    environment:
+      MODEL_ID: ${EMBED_MODEL:-BAAI/bge-small-en-v1.5}
+      ENGINE_PATH: /models/model.plan
+      MAX_BATCH_SIZE: "32"
+      MAX_LENGTH: "512"
+
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+      - ./models:/models
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  hf-cache:

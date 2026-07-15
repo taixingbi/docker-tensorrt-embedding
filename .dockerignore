@@ -1,0 +1,12 @@
+.git
+.gitignore
+.github
+.env
+__pycache__
+*.py[cod]
+.venv
+venv
+models
+*.onnx
+*.plan
+README.md
